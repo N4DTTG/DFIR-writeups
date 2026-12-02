@@ -386,3 +386,39 @@ As we can tell from the threat intelligence post and the evidence from the **`$M
 Comparing `EndpointDlp.dll` with the legitimate `endpointdlp.dll` on the system (`1,566,112` / `1,189,248` bytes), the one inside `C:\Users\M4rkD\AppData\Local\HostServices` is only `9,216` bytes.
 
 > Answer: C:\Users\M4rkD\AppData\Local\HostServices\EndpointDlp.dll
+
+<br>
+
+## Question 14
+
+<table>
+<tr>
+<td style="background-color:#fff8dc; border-left: 5px solid #f5c518; padding: 12px 16px;">
+After deploying the backdoor, the adversary compressed sensitive files into an archive before transferring it out of the environment. <b>What is the full path and filename of the staged exfiltration archive?</b>
+</td>
+</tr>
+</table>
+
+<br>
+
+Approximately 24 minutes after `RiotLauncher.7z` was dropped (`11:34:17` UTC), inspecting **`Microsoft-Windows-PowerShell%4Operational.evtx`** (**Event ID `4103`**, Pipeline Execution Details) at `2026-08-12 11:58:08` UTC shows `powershell.exe` invoking `Microsoft.PowerShell.Archive.psm1` (`C:\WINDOWS\system32\WindowsPowerShell\v1.0\Modules\Microsoft.PowerShell.Archive\Microsoft.PowerShell.Archive.psm1`) and loading `System.IO.Compression` via `Add-Type`.
+
+`Microsoft.PowerShell.Archive.psm1` is the core PowerShell script module for built-in archive cmdlets (`Compress-Archive` / `Expand-Archive`) used to create and extract `.zip` archives—making it a straightforward built-in mechanism for staging data prior to exfiltration.
+
+<div align="center">
+  <img src="./Images/14.1.png" alt="PowerShell Operational Event ID 4103 showing Microsoft.PowerShell.Archive.psm1 execution" width="100%"/>
+</div>
+
+Roughly one minute later, at `2026-08-12 11:59:12` UTC, the **`$MFT`** and **Prefetch** directory (`C:\Windows\Prefetch\CURL.EXE-669CD8D3.pf`) record the execution of `curl.exe`.
+
+<div align="center">
+  <img src="./Images/14.2.png" alt="MFT and Prefetch timeline showing CURL.EXE-669CD8D3.pf modified at 11:59:12 UTC" width="100%"/>
+</div>
+
+Parsing `CURL.EXE-669CD8D3.pf` with **PECmd** confirms a `curl.exe` execution at `2026-08-12 11:59:12` UTC and shows `C:\Users\M4rkD\AppData\Local\Temp\K9LM2P.ZIP` in the list of referenced files—confirming the adversary archived the targeted data into a `.zip` file in the user's temporary folder before using `curl.exe` to upload it externally.
+
+<div align="center">
+  <img src="./Images/14.3.png" alt="PECmd output for CURL.EXE prefetch referencing staged ZIP archive in Temp directory" width="100%"/>
+</div>
+
+> Answer: C:\Users\M4rkD\AppData\Local\Temp\K9LM2P.ZIP
